@@ -100,11 +100,13 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
     renderer.copyFramebufferToTexture(shot); ringU.uNow.value = hero.t; ringU.uSize.value.set(canvas.clientWidth, canvas.clientHeight, hab.name === 'bank' ? 0.74 : 1);
     renderer.autoClear = false; renderer.render(rings, flat); renderer.autoClear = true;
   };
+  const ring = (x, y, power) => drops[nth++ % 8].set(x, y, hero.t, power);
+  hab.onSplash = (p) => { if (active === hero) ring(...hab.onCanvas(p, canvas.clientWidth, canvas.clientHeight), 0.3); };
+  const inside = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return x < 0 || y < 0 || x > b.width || y > b.height ? null : [x, y, b.width, b.height]; };
   const touch = (e, power) => {
-    if (paused) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (x < 0 || y < 0 || x > b.width || y > b.height) return;
-    drops[nth++ % 8].set(x, y, hero.t, power); if (power === 1) hab.startle(x, y, b.width, b.height);
+    const at = !paused && inside(e); if (at) ring(at[0], at[1], power);
   };
-  let grip = null;
+  let grip = null, tapped = null;
   hero.el.addEventListener('pointerdown', (e) => { if (active !== hero || e.target.closest('a, button')) return; touch(e, 1); grip = { px: e.clientX, py: e.clientY, x: e.clientX, y: e.clientY, az: hab.look.want, el: hab.look.wantEl, far: 0 }; });
   addEventListener('pointermove', (e) => {
     if (!grip) return; const x = e.clientX - grip.x, y = e.clientY - grip.y; grip.far = Math.max(grip.far, Math.hypot(x, y)); if (grip.far < 5) return;
@@ -113,7 +115,13 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
     hab.look.want = MathUtils.clamp(grip.az - x * u, -5.5, 5.5); if (e.pointerType === 'mouse') hab.look.wantEl = MathUtils.clamp(grip.el - y * u * 0.5, -1.6, 1.6);
     if (paused) { hab.look.az = hab.look.want; hab.look.el = hab.look.wantEl; draw(); }
   });
-  addEventListener('pointerup', () => { grip = null; if (active === hero) canvas.style.cursor = 'grab'; });
+  // food: one click with a mouse, two quick taps in the same place with a finger (a drag or a scroll never counts)
+  const wantsFood = (e) => {
+    if (e.pointerType === 'mouse') return true;
+    const twice = tapped && e.timeStamp - tapped.t < 380 && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < 44;
+    tapped = twice ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY }; return twice;
+  };
+  addEventListener('pointerup', (e) => { if (grip && active === hero && !paused) { if (grip.far >= 12) tapped = null; else if (wantsFood(e)) { const at = inside(e); if (at) hab.feed(...at); } } grip = null; if (active === hero) canvas.style.cursor = 'grab'; });
   addEventListener('pointercancel', () => { grip = null; });
 
   /* ----------------------------------------------------------- turntable */
@@ -181,7 +189,7 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
 
   /* ---------------------------------------------------------------- loop */
   let active = null, raf = 0, last = 0, paused = false, ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.5), slow = 0;
-  const minGap = phone ? 1000 / 34 : 0;
+  let minGap = phone ? 1000 / 63 : 0; // phones: 60 frames a second, or an even 30 if they cannot hold that
   const size = () => {
     if (!active) return;
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
@@ -198,8 +206,9 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
       if (paused && active === look) { for (const p in eye) eye[p] += (aim[p] - eye[p]) * 0.14; }
       draw();
       // step quality down on phones that cannot hold it, and stop on the ones that still cannot
-      if (gap < 400) slow = gap > 48 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 45) { slow = 0; if (ratio > 1) { ratio = Math.max(1, ratio - 0.3); size(); } else { stop(); return; } }
+      const full = phone && minGap < 20;
+      if (gap < 400) slow = gap > (full ? 22 : 48) ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow > 45) { slow = 0; if (full) minGap = 1000 / 34; else if (ratio > 1) { ratio = Math.max(1, ratio - 0.3); size(); } else { stop(); return; } }
     }
     if (!paused || active === look) raf = requestAnimationFrame(loop);
   };
@@ -218,11 +227,12 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
     active = null; if (!want) return;
     try { await want.enter(); } catch { return; } if (my !== turn) return; // offline: the still image stays
     want.el.append(canvas); active = want; size(); draw();
-    requestAnimationFrame(() => { want.el.classList.add('on'); wake(); dispatchEvent(new Event('moving')); });
+    requestAnimationFrame(() => { want.el.classList.add('on'); wake(); dispatchEvent(new Event('moving')); if (want === hero) hab.stock(); });
   };
 
   if (capture) { window.__live = { hero, look, tank, fishShop, hab, renderer, canvas, draw, set: async (s) => { await s.enter(); active = s; s.el.append(canvas); s.el.classList.add('on'); size(); draw(); }, active: () => active }; return; }
 
+  if (import.meta.env.DEV) window.__fish = { hab, fishShop, hero };
   await hab.load(pick()); hab.show(pick()); label(); hab.frame(1200, 650); await renderer.compileAsync(hero.scene, hab.cam).catch(() => {});
   canvas.addEventListener('webglcontextlost', () => { active?.el.classList.remove('on'); active = null; cancelAnimationFrame(raf); });
   document.addEventListener('visibilitychange', wake);

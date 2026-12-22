@@ -1,6 +1,6 @@
 // The koi: one skinned mesh from Blender, moved entirely by code.
 // The spine follows the path the head has already swum, plus a travelling wave from the tail.
-import { Color, DoubleSide, MeshStandardMaterial, Quaternion, Vector3, Group } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, Quaternion, Vector3, Vector4, Group } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { clamp, model as load, texture, water, wrap } from './shared.js';
 import { skinFile } from '../files.js';
@@ -18,7 +18,13 @@ export async function loadKoi(uniforms, variety = 'kohaku', full) {
   const part = (n, srgb) => texture(skinFile(n, full), srgb);
   const base = (shared[skinFile('', full)] ??= Promise.all([load(skinFile('koi', full, 'glb')), part('normal', false), part('fin_orange'), part('fin_white')]));
   const [[g, normalMap, finO, finW], map] = await Promise.all([base, skin(variety, full)]);
-  const body = water(new MeshStandardMaterial({ map, normalMap, roughness: 0.36, metalness: 0.04 }), uniforms);
+  // the "Mouth Open" shape from Blender: the lower jaw swings down about its hinge, the upper lip pushes forward
+  const jaw = { uGape: { value: 0 }, uFit: { value: new Vector4(0, 0, 0, 1) } };
+  const body = water(new MeshStandardMaterial({ map, normalMap, roughness: 0.36, metalness: 0.04 }), { ...uniforms, ...jaw }, { vertex: { head: 'uniform float uGape; uniform vec4 uFit;', normal: '', position: `
+if (uGape > .001) { vec3 b = position * uFit.w + uFit.xyz; float y = 1. - b.z, line = -.062 - .38 * y;
+  float j = (1. - smoothstep(-.012, .004, b.y - line)) * (1. - smoothstep(.10, .42, y)), up = smoothstep(.0, .012, b.y - line) * (1. - smoothstep(.02, .2, y)), a = .42 * uGape * j;
+  float ny = .30 + (y - .30) * cos(a) + (b.y + .17) * sin(a) - .03 * uGape * (j + up), nz = -.17 + (b.y + .17) * cos(a) + (y - .30) * sin(a);
+  transformed += vec3(0., nz - b.y, y - ny) / uFit.w; }` } });
   body.normalScale.set(1.15, 1.15);
   const fin = (t) => water(new MeshStandardMaterial({ map: t, transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.45 }), uniforms, { fins: true });
   const mats = {
@@ -44,7 +50,15 @@ diffuseColor.rgb = k;` }),
       o.renderOrder = isFin ? 2 : 1;
     }
   });
-  const koi = new Koi(root, bones, mats); koi.full = full;
+  // the file stores the body in its own units; measure how they relate to body units
+  root.updateMatrixWorld(true);
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh || o.material !== body) return; const p = o.geometry.attributes.position; let lo = 0, hi = 0;
+    for (let i = 1; i < p.count; i++) { if (p.getZ(i) < p.getZ(lo)) lo = i; if (p.getZ(i) > p.getZ(hi)) hi = i; }
+    const at = (i) => { const v = o.applyBoneTransform(i, new Vector3().fromBufferAttribute(p, i)); return o.localToWorld(v); }, a = at(lo), b = at(hi), k = (b.z - a.z) / (p.getZ(hi) - p.getZ(lo));
+    jaw.uFit.value.set(b.x - p.getX(hi) * k, b.y - p.getY(hi) * k, b.z - p.getZ(hi) * k, k);
+  });
+  const koi = new Koi(root, bones, mats); koi.full = full; koi.jaw = jaw.uGape;
   await koi.setVariety(variety);
   return koi;
 }
@@ -74,13 +88,13 @@ class Koi {
   }
 
   /** swim for dt seconds towards heading `want`, at `speed` units a second (0 = hold position) */
-  step(dt, want, speed, effort = 1) {
+  step(dt, want, speed, effort = 1, room = 1.7) { // room = tightest turn, in body units
     this.t += dt;
     const kick = 0.5 + 0.5 * Math.sin(this.t * 0.9 + 1.1);
     this.power += ((0.45 + 0.55 * kick) * effort - this.power) * Math.min(1, dt * 2);
     const v = speed * (0.7 + 0.5 * this.power);
     if (v > 0) {
-      const w = clamp(wrap(want - this.phi) * 1.6, -v / (1.7 * this.size), v / (1.7 * this.size));
+      const w = clamp(wrap(want - this.phi) * 1.6, -v / (room * this.size), v / (room * this.size));
       this.rate += (w - this.rate) * Math.min(1, dt * 2.6);
       const was = this.phi; this.phi += this.rate * dt;
       this.x += Math.cos(this.phi) * v * dt; this.y += Math.sin(this.phi) * v * dt;
