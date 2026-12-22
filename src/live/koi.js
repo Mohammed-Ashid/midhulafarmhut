@@ -1,23 +1,23 @@
 // The koi: one skinned mesh from Blender, moved entirely by code.
 // The spine follows the path the head has already swum, plus a travelling wave from the tail.
 import { Color, DoubleSide, MeshStandardMaterial, Quaternion, Vector3, Group } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { clamp, texture, url, water, wrap } from './shared.js';
+import { clamp, model as load, texture, water, wrap } from './shared.js';
+import { skinFile } from '../files.js';
 
 const NS = 14, SEG = (5.05 - 1) / NS, STEP = 0.04, KEEP = 190;
 const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
 const qa = new Quaternion(), qb = new Quaternion();
 
 const maps = {};
-const skin = (n) => (maps[n] ??= texture(`${n}.webp`));
-let shared;
+const skin = (n, full) => (maps[skinFile(n, full)] ??= texture(skinFile(n, full)));
+const shared = {};
 
-/** a koi of the given variety; the model and textures are fetched once and shared */
-export async function loadKoi(uniforms, variety = 'kohaku') {
-  shared ??= Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url('koi.glb')), texture('normal.webp', false), texture('fin_orange.webp'), texture('fin_white.webp')]);
-  const [[g, normalMap, finO, finW], map] = await Promise.all([shared, skin(variety)]);
+/** a koi of the given variety; the model and textures are fetched once and shared; full = full-size skins, even on a phone */
+export async function loadKoi(uniforms, variety = 'kohaku', full) {
+  const part = (n, srgb) => texture(skinFile(n, full), srgb);
+  const base = (shared[skinFile('', full)] ??= Promise.all([load(skinFile('koi', full, 'glb')), part('normal', false), part('fin_orange'), part('fin_white')]));
+  const [[g, normalMap, finO, finW], map] = await Promise.all([base, skin(variety, full)]);
   const body = water(new MeshStandardMaterial({ map, normalMap, roughness: 0.36, metalness: 0.04 }), uniforms);
   body.normalScale.set(1.15, 1.15);
   const fin = (t) => water(new MeshStandardMaterial({ map: t, transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.45 }), uniforms, { fins: true });
@@ -44,7 +44,7 @@ diffuseColor.rgb = k;` }),
       o.renderOrder = isFin ? 2 : 1;
     }
   });
-  const koi = new Koi(root, bones, mats);
+  const koi = new Koi(root, bones, mats); koi.full = full;
   await koi.setVariety(variety);
   return koi;
 }
@@ -117,7 +117,7 @@ class Koi {
 
   async setVariety(name) {
     this.want = name;
-    const map = await skin(name);
+    const map = await skin(name, this.full);
     if (this.want !== name) return;
     this.variety = name;
     const b = this.mats.KoiBody, gold = name === 'ogon';

@@ -12,8 +12,8 @@ const SET = {
 const SPOTS = [[-4.3, 0.9], [-2.9, 2.2], [-2.2, -0.5], [-0.9, 1], [0.1, 2.5], [0.5, -1.6], [1.5, 0.4], [2.6, 1.8], [3.1, -1], [4.6, 0.7]];
 const LOOP = 2.5; // seconds
 
-export function shop({ el, env, sun, uniforms, coarse }) {
-  const scene = new Scene(); scene.environment = env; scene.environmentIntensity = 0.7;
+export function shop({ el, sun, uniforms, coarse }) {
+  const scene = new Scene(); scene.environmentIntensity = 0.7;
   const d = new DirectionalLight(new Color(1, 0.955, 0.86), 2.9); d.position.copy(sun).multiplyScalar(10); scene.add(d);
   const cam = new OrthographicCamera(0, 1, 0, -1, -2000, 2000), list = [];
   let made = null, t = 0, idle = 0, boxW = 0;
@@ -68,6 +68,7 @@ export function shop({ el, env, sun, uniforms, coarse }) {
       });
     },
   };
+  el.querySelectorAll('.swim img').forEach((i) => i.addEventListener('load', layout)); // sizes come from the still pictures
   const card = (e) => e.target.closest?.('.card');
   el.addEventListener('pointerover', (e) => { const c = card(e); if (c && e.pointerType === 'mouse' && !c.contains(e.relatedTarget)) api.swirl(c); });
   el.addEventListener('click', (e) => { const c = card(e); if (c) api.swirl(c); });
