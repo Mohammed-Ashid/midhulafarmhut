@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -35,5 +36,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # While Settings > Pages > Source is "Deploy from a branch", GitHub also publishes the raw
+      # source on every push, and whichever finishes last is what visitors see. Let that one finish first.
+      # Not needed once Source is set to "GitHub Actions".
+      - name: Wait for the branch copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 40); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" --jq '.workflow_runs[0].status // "none"' || echo unknown)
+            echo "$i: $s"
+            if [ "$s" = completed ]; then sleep 10; break; fi
+            if [ "$s" = none ] && [ "$i" -ge 4 ]; then break; fi
+            sleep 6
+          done
       - id: deployment
         uses: actions/deploy-pages@v4
