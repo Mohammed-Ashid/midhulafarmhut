@@ -9,10 +9,12 @@ const qty = (p) => `
   </div>
 </div>`;
 const label = (p) => `<h3>${p.name}</h3><p>${p.spec}</p><p class="price"><b>${inr(p.price)}</b> ${p.per}</p>`;
+// fetched by main.js once the fish at the top are moving, or as soon as the visitor scrolls near
+const later = (src, attrs) => `<img data-src="${src}" ${attrs} decoding="async"><noscript><img src="${src}" ${attrs}></noscript>`;
 // a fish without a cut-out (public/img/swim-<id>.webp) can use a photo: give it photo: true in data.js
 const fish = (p) => `
 <li class="card" data-id="${p.id}">
-  <div class="swim"><img src="img/${p.photo ? '' : 'swim-'}${p.id}.webp" alt="${p.alt}" loading="lazy" decoding="async" fetchpriority="low"></div>
+  <div class="swim">${later(`img/${p.photo ? '' : 'swim-'}${p.id}.webp`, `alt="${p.alt}"`)}</div>
   <div class="tag"><div>${label(p)}</div>${qty(p)}</div>
 </li>`;
 const supply = (p) => `
@@ -66,7 +68,7 @@ export const render = () => `
   <div class="shop-main">
     <h2>Fish and prices</h2>
     <div class="water" data-slot="shop">
-      <img class="bed" src="live/shop-water.webp" alt="" fetchpriority="low" loading="lazy" decoding="async">
+      ${later('live/shop-water.webp', 'class="bed" alt=""')}
       <ul>${PRODUCTS.filter((p) => !KINDS.some((g) => g.id === p.cat)).map(fish).join('')}</ul>
     </div>
     <form class="ask" data-ask>

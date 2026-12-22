@@ -26,6 +26,7 @@ Everything is in `src/data.js`:
 - `src/main.js`: order list, opening hours
 - `src/live/`: the live 3D (three.js), loaded only after the page has finished
   - `habitat.js`: the four places in the hero, who swims in each, and how
+  - `../files.js`: starts the 3D downloads early; phones get the lighter `-s` skins and koi from `public/live`
   - `shop.js`: the live fish in the shop and their swirl
   - `species.js`, `koi.js`: the fish themselves
 - `public/live/`: Blender renders, fish models and skins. `hero-*` and `view-*` are stills of the live scenes, so remake them if a scene changes. Names ending in `-tall` are the phone versions

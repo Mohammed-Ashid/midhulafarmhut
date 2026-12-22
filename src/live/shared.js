@@ -1,9 +1,17 @@
 import { LinearSRGBColorSpace, SRGBColorSpace, TextureLoader } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { file } from '../files.js';
 
-export const url = (n) => new URL(`live/${n}`, document.baseURI).href;
 const loader = new TextureLoader();
+/** a downloaded picture as a texture, already decoded so the first frame does not have to */
+export const picture = async (n) => {
+  const u = URL.createObjectURL(await file(n));
+  try { const t = await loader.loadAsync(u); await t.image.decode().catch(() => {}); return t; } finally { URL.revokeObjectURL(u); }
+};
+export const model = async (n) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await (await file(n)).arrayBuffer(), '');
 export const texture = async (n, srgb = true) => {
-  const t = await loader.loadAsync(url(n));
+  const t = await picture(n);
   t.flipY = false; t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace; t.anisotropy = 8;
   return t;
 };

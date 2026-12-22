@@ -117,7 +117,8 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
   addEventListener('pointercancel', () => { grip = null; });
 
   /* ----------------------------------------------------------- turntable */
-  const look = { el: $('[data-slot=look]'), scene: lit(room([0.95, 1.05, 1.15], [0.42, 0.52, 0.62], [0.03, 0.2, 0.5], [5, 5, 5]), 0.72, SUN, 2.7), cam: new PerspectiveCamera(24, 1, 0.5, 80) };
+  const look = { el: $('[data-slot=look]'), scene: lit(null, 0.72, SUN, 2.7), cam: new PerspectiveCamera(24, 1, 0.5, 80) };
+  let dayRoom; const day = () => (dayRoom ??= room([0.95, 1.05, 1.15], [0.42, 0.52, 0.62], [0.03, 0.2, 0.5], [5, 5, 5])); // made when first needed, so it never holds up the hero
   const ground = new Mesh(new PlaneGeometry(26, 26), new ShaderMaterial({
     uniforms: shU, transparent: true, depthWrite: false, premultipliedAlpha: true,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
@@ -146,7 +147,7 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
   }));
   let koi;
   look.enter = async () => {
-    koi ??= await loadKoi(water(0, SUN), variety); Object.assign(canvas.style, { left: 0, top: 0, width: '100%', height: '100%', cursor: '' });
+    look.scene.environment = day(); koi ??= await loadKoi(water(0, SUN), variety, true); Object.assign(canvas.style, { left: 0, top: 0, width: '100%', height: '100%', cursor: '' });
     await koi.setVariety(variety);
     look.koi = koi; look.scene.add(koi.root); koi.root.scale.set(1, 1, 1); koi.root.position.y = 0; koi.reset(0, 0, Math.PI, 0); koi.pose();
   };
@@ -174,9 +175,9 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
   /* ---------------------------------------------------------------- shop */
   const tankU = water(1, SUN); tankU.uCauSize.value = 1 / 40;
   const tank = { el: $('[data-slot=shop]'), t: 0 };
-  const fishShop = shop({ el: tank.el, env: look.scene.environment, sun: SUN, uniforms: tankU, coarse: phone });
+  const fishShop = shop({ el: tank.el, sun: SUN, uniforms: tankU, coarse: phone });
   Object.assign(tank, { scene: fishShop.scene, cam: fishShop.cam, leave() {}, place() {}, tick(dt) { tank.t += dt; tankU.uTime.value = tank.t; fishShop.tick(dt); },
-    async enter() { await fishShop.enter(); Object.assign(canvas.style, { left: 0, top: 0, width: '100%', height: '100%', cursor: '' }); } });
+    async enter() { fishShop.scene.environment = day(); await fishShop.enter(); Object.assign(canvas.style, { left: 0, top: 0, width: '100%', height: '100%', cursor: '' }); } });
 
   /* ---------------------------------------------------------------- loop */
   let active = null, raf = 0, last = 0, paused = false, ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.5), slow = 0;
@@ -217,7 +218,7 @@ void main(){ vec2 p = vec2(vUv.x, 1. - vUv.y) * uSize.xy, g = vec2(0.);
     active = null; if (!want) return;
     try { await want.enter(); } catch { return; } if (my !== turn) return; // offline: the still image stays
     want.el.append(canvas); active = want; size(); draw();
-    requestAnimationFrame(() => { want.el.classList.add('on'); wake(); });
+    requestAnimationFrame(() => { want.el.classList.add('on'); wake(); dispatchEvent(new Event('moving')); });
   };
 
   if (capture) { window.__live = { hero, look, tank, fishShop, hab, renderer, canvas, draw, set: async (s) => { await s.enter(); active = s; s.el.append(canvas); s.el.classList.add('on'); size(); draw(); }, active: () => active }; return; }

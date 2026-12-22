@@ -1,9 +1,8 @@
 // Fish other than the hero koi. Each species is one instanced mesh; the bending happens in the vertex shader:
 // a travelling wave, a body that follows its own turn, and fins that trail behind the beat.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, DynamicDrawUsage, Group, MeshStandardMaterial, Matrix4, Quaternion, Vector3, Euler } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { texture, url, water } from './shared.js';
+import { model, texture, water } from './shared.js';
+import { skinFile } from '../files.js';
 
 // wave: tail swing in body units; len: wavelength; stiff: how much of the front stays still
 export const KIND = {
@@ -25,8 +24,7 @@ const flat = (a, m, dir) => { // undo the file's quantisation so every fish shar
 
 export async function loadSpecies(name, count, uniforms) {
   const K = KIND[name];
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [g, map, nm] = await Promise.all([loader.loadAsync(url(`${K.model || name}.glb`)), texture(`${name}.webp`), K.normal ? texture(`${K.model || name}_n.webp`, false) : null]);
+  const [g, map, nm] = await Promise.all([model(`${K.model || name}.glb`), texture(skinFile(name)), K.normal ? texture(skinFile(`${K.model || name}_n`), false) : null]);
   g.scene.updateMatrixWorld(true);
   if (nm) { nm.repeat.set(1, 2); }
   const swim = new InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage); // phase, power, turn, fin phase

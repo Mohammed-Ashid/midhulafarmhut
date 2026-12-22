@@ -1,3 +1,4 @@
+import { first } from './files.js';
 import { CONTACT, PRODUCTS, SCENES, inr, openStatus } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -119,14 +120,20 @@ function bar(n) {
 new IntersectionObserver(([e]) => { listSeen = e.isIntersecting; bar(items().length + asks.length); }).observe($('#list'));
 draw();
 
-/* live 3D: only after the page itself is done, and never when it would cost the visitor */
+/* the shop's pictures wait for the fish at the top, unless the visitor gets there first */
+const pictures = () => $$('img[data-src]').forEach((i) => { i.src = i.dataset.src; i.removeAttribute('data-src'); });
+const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); pictures(); } }, { rootMargin: '0px' });
+near.observe($('.water'));
+addEventListener('moving', pictures, { once: true });
+
+/* live 3D: starts as soon as the first picture is in, and never when it would cost the visitor */
 const net = navigator.connection || {};
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches || net.saveData || /2g/.test(net.effectiveType || '') || (navigator.deviceMemory || 8) <= 2;
 const capture = import.meta.env.DEV && location.search.includes('capture');
 if (!still || capture) {
-  const go = () => import('./live/index.js').then((m) => m.start({ capture })).catch((e) => { if (import.meta.env.DEV) console.error(e); });
-  const idle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300));
-  if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+  const go = () => { if (!capture) first(); import('./live/index.js').then((m) => m.start({ capture })).catch((e) => { if (import.meta.env.DEV) console.error(e); }); };
+  const seen = shot.complete ? Promise.resolve() : new Promise((r) => { shot.addEventListener('load', r, { once: true }); shot.addEventListener('error', r, { once: true }); });
+  seen.then(() => requestAnimationFrame(() => setTimeout(go))); // let it reach the screen first
 } else {
   $$('.look .switch').forEach((s) => { s.hidden = true; });
 }

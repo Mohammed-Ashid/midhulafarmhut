@@ -1,11 +1,11 @@
 // The hero: four natural freshwater scenes rendered in Blender with depth, and live fish swimming in them.
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, NoColorSpace, PerspectiveCamera, PlaneGeometry,
-  Quaternion, ShaderMaterial, TextureLoader, Vector3, MathUtils,
+  Quaternion, ShaderMaterial, Vector3, MathUtils,
 } from 'three';
 import { loadKoi } from './koi.js';
 import { loadSpecies } from './species.js';
-import { CAUSTIC, FOG, clamp, url, wrap } from './shared.js';
+import { CAUSTIC, FOG, clamp, wrap, picture } from './shared.js';
 import META from './scenes.json';
 
 
@@ -33,7 +33,7 @@ const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 const image = async (n) => {
-  const t = await new TextureLoader().loadAsync(url(n));
+  const t = await picture(n);
   t.colorSpace = NoColorSpace; t.generateMipmaps = false; t.minFilter = LinearFilter; return t;
 };
 
