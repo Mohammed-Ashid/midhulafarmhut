@@ -26,9 +26,9 @@ if (uGape > .001) { vec3 b = position * uFit.w + uFit.xyz; float y = 1. - b.z, l
   float ny = .30 + (y - .30) * cos(a) + (b.y + .17) * sin(a) - .03 * uGape * (j + up), nz = -.17 + (b.y + .17) * cos(a) + (y - .30) * sin(a);
   transformed += vec3(0., nz - b.y, y - ny) / uFit.w; }` } });
   body.normalScale.set(1.15, 1.15);
-  const fin = (t) => water(new MeshStandardMaterial({ map: t, transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.45 }), uniforms, { fins: true });
+  const fin = (t) => water(new MeshStandardMaterial({ map: t, transparent: true, side: DoubleSide, depthWrite: false, forceSinglePass: true, roughness: 0.45 }), uniforms, { fins: true });
   const mats = {
-    KoiBody: body, FinOrange: fin(finO), FinWhite: fin(finW),
+    KoiBody: body, orange: finO, FinOrange: fin(finO), FinWhite: fin(finW),
     // iris and pupil drawn from the eye's own UVs
     KoiEye: water(new MeshStandardMaterial({ color: '#fff', roughness: 0.12 }), uniforms, { eyes: `
 float e = min(1. - vUv.y, vUv.y);
@@ -58,7 +58,7 @@ diffuseColor.rgb = k;` }),
     const at = (i) => { const v = o.applyBoneTransform(i, new Vector3().fromBufferAttribute(p, i)); return o.localToWorld(v); }, a = at(lo), b = at(hi), k = (b.z - a.z) / (p.getZ(hi) - p.getZ(lo));
     jaw.uFit.value.set(b.x - p.getX(hi) * k, b.y - p.getY(hi) * k, b.z - p.getZ(hi) * k, k);
   });
-  const koi = new Koi(root, bones, mats); koi.full = full; koi.jaw = jaw.uGape;
+  const koi = new Koi(root, bones, mats); koi.full = full; koi.jaw = jaw.uGape; 
   await koi.setVariety(variety);
   return koi;
 }
@@ -83,9 +83,14 @@ class Koi {
     d *= this.size;
     // trail[0] was laid down `left` units ago, so older headings sit further along by that much
     if (d < this.left) return this.phi + ((this.trail[0] - this.phi) * d) / this.left;
-    const f = clamp((d - this.left) / STEP, 0, KEEP - 2), i = f | 0;
+    const f = clamp((d - this.left) / (STEP * this.size), 0, KEEP - 2), i = f | 0;
     return this.trail[i] + (this.trail[i + 1] - this.trail[i]) * (f - i);
   }
+
+  /** 0 = not there, 1 = there; for a fish that is to come up out of dark water */
+  show(k) { this.shown = k; for (const n of ['KoiBody', 'KoiEye', 'KoiBarbel', 'FinOrange', 'FinWhite']) { this.mats[n].transparent = true; this.mats[n].opacity = k; } }
+
+  bent(a) { const k = this.most; return k ? k * Math.tanh(a / k) : a; } // in a tight turn the tail slides out rather than fold up
 
   /** swim for dt seconds towards heading `want`, at `speed` units a second (0 = hold position) */
   step(dt, want, speed, effort = 1, room = 1.7) { // room = tightest turn, in body units
@@ -100,10 +105,18 @@ class Koi {
       this.x += Math.cos(this.phi) * v * dt; this.y += Math.sin(this.phi) * v * dt;
       this.left += v * dt;
       // note the heading at the exact moment each mark was passed, so the tail stays smooth at any frame rate
-      while (this.left >= STEP) { this.left -= STEP; this.trail.unshift(this.phi - (this.phi - was) * clamp(this.left / (v * dt), 0, 1)); this.trail.pop(); }
+      while (this.left >= STEP * this.size) { this.left -= STEP * this.size; this.trail.unshift(this.phi - (this.phi - was) * clamp(this.left / (v * dt), 0, 1)); this.trail.pop(); }
     }
     this.phase += dt * (2.6 + 3.4 * this.power);
     this.pose();
+  }
+
+  /** take the place of a fish that swims by swim.js: x, z across the water, y up; the body follows the way the head has gone */
+  follow(f) {
+    const was = this.phi, d = this.at ? Math.min(2, Math.hypot(f.x - this.x, f.z + this.y)) : 0; this.phi = f.heading - Math.PI / 2;
+    if (!this.at) { this.at = true; this.most = 1.15; this.size = f.size; this.root.scale.setScalar(f.size); this.curl(0); }
+    else { const turn = wrap(this.phi - was); this.phi = was + turn; this.left += d; while (this.left >= STEP * this.size) { this.left -= STEP * this.size; this.trail.unshift(this.phi - turn * clamp(this.left / (d || 1), 0, 1)); this.trail.pop(); } }
+    this.x = f.x; this.y = -f.z; this.phase = f.phase % 6283.18530718; this.t = f.fin / 3.1; this.power = f.power * 0.62; this.rate = f.omega; this.pitch = f.pitch; this.jaw.value = f.gape || 0; this.pose(); this.root.position.y = f.y; this.root.rotation.z = f.roll;
   }
 
   pose() {
@@ -114,7 +127,7 @@ class Koi {
     turn('Head', 0, slope(0.3, 1) + clamp(this.rate * 0.22, -0.3, 0.3));
     let prev = 0;
     for (let i = 0; i < NS; i++) {
-      const a = 1 + i * SEG, yaw = slope(a, a + SEG) + this.back(a + SEG / 2 - 1) - phi;
+      const a = 1 + i * SEG, yaw = slope(a, a + SEG) + this.bent(this.back(a + SEG / 2 - 1) - phi);
       turn(`Spine${String(i + 1).padStart(2, '0')}`, 0, yaw - prev); prev = yaw;
     }
     const glide = 1.15 - power;
@@ -136,6 +149,7 @@ class Koi {
     this.variety = name;
     const b = this.mats.KoiBody, gold = name === 'ogon';
     b.map = map; b.metalness = gold ? 0.55 : 0.04; b.roughness = gold ? 0.3 : 0.36;
+    this.mats.FinOrange.map = gold ? this.mats.FinWhite.map : this.mats.orange;
     this.mats.FinOrange.color = new Color(gold ? '#ffe9b0' : '#ffffff');
     this.mats.FinWhite.color = new Color(gold ? '#ffd98a' : '#ffffff');
   }

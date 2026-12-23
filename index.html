@@ -4,14 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Midhula Farm Hut: freshwater fish from the farm</title>
-  <meta name="description" content="A working fish farm with a shop at the gate. Koi, goldfish, guppies, tetras, bettas and more, with plants, food and prices. Make a list and send it to the farm.">
-  <meta name="theme-color" content="#dce2e3">
+  <meta name="description" content="A working fish farm with a shop at the gate. Koi, goldfish, guppies, tetras, bettas and more, with plants, food and prices. Make your list any time, day or night.">
+  <meta name="theme-color" content="#173826">
   <meta property="og:title" content="Midhula Farm Hut">
   <meta property="og:description" content="Freshwater fish of all kinds, straight from the farm.">
   <meta property="og:image" content="live/og.jpg">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/anek.woff2" as="font" type="font/woff2" crossorigin>
   <!--css-->
+  <script>/* phones: first the whole pond, the words with the first tap (or once you have walked on) */
+  (function (d, w) { var c = d.documentElement.classList; if (w.location.hash || !w.matchMedia('(max-width: 699px), (pointer: coarse) and (max-width: 860px)').matches) return; c.add('quiet');
+    function wake() { if (!c.contains('quiet')) return; c.remove('quiet'); c.add('waking'); setTimeout(function () { c.remove('waking'); }, 450); ['click', 'keydown', 'focusin'].forEach(function (n) { w.removeEventListener(n, wake); }); w.removeEventListener('scroll', on); }
+    function on() { if (w.scrollY > w.innerHeight * 0.6) wake(); }
+    ['click', 'keydown', 'focusin'].forEach(function (n) { w.addEventListener(n, wake); }); w.addEventListener('scroll', on, { passive: true }); }(document, window));</script>
 </head>
 <body>
 <!--page-->

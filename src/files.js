@@ -1,22 +1,19 @@
-// Downloads for the live 3D. Asking for a file twice gives the same download,
-// so main.js can start them all at once while the 3D code itself is still on its way.
-const got = {};
-export const file = (n) => (got[n] ??= fetch(new URL(`live/${n}`, document.baseURI))
+// Downloads for the live scene. Asking for a file twice gives the same download.
+// What the first moment needs goes ahead: everything else waits for it, and the pictures of the walk give way to the rest.
+const got = {}; let gate = null;
+const get = (n) => fetch(new URL(n.includes('/') ? n : `live/${n}`, document.baseURI), { priority: /\/f\d+\./.test(n) ? 'low' : 'auto' });
+export const file = (n) => (got[n] ??= (gate ? gate.then(() => get(n)) : get(n))
   .then((r) => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.blob(); })
   .catch((e) => { got[n] = undefined; throw e; }));
+export const forget = (n) => { got[n] = undefined; };
 
-export const PHONE = matchMedia('(max-width: 599px)').matches;
-/** the lighter models and skins (-s) are plenty at the size the fish are drawn, except on very large screens */
-const LARGE = innerWidth * Math.min(devicePixelRatio || 1, 1.5) > 2600;
-export const skinFile = (n, full = LARGE, type = 'webp') => `${n}${full ? '' : '-s'}.${type}`;
+export const PHONE = matchMedia('(max-width: 699px)').matches || matchMedia('(pointer: coarse)').matches;
+export const skinFile = (n, full, type = 'webp') => `${n}${full ? '' : '-s'}.${type}`;
+/** the film was rendered twice: once for wide windows, once for upright phones (keep in step with page.js and styles.css) */
+export const TALL = '(max-aspect-ratio: 17/20)';
+export const cut = () => (matchMedia(TALL).matches ? 'tall' : 'wide');
+/** AVIF where the browser has just shown that it reads it, WebP otherwise */
+export const ext = () => (/\.webp/.test(document.querySelector('.stage img')?.currentSrc) ? 'webp' : 'avif');
 
-/** the pond pictures come as AVIF where the browser has just shown that it reads it, WebP otherwise */
-export const backFile = (place) => `${place}-back.${/\.avif/.test(document.querySelector('[data-slot=hero] img')?.currentSrc) ? 'avif' : 'webp'}`;
-
-/** everything the opening view needs; keep in step with CAST.bank in live/habitat.js */
-export function first() {
-  const place = PHONE ? 'bank-tall' : 'bank';
-  const files = [skinFile('koi', undefined, 'glb'), 'comet.glb', 'guppy.glb', backFile(place), `${place}-front.webp`, `${place}-depth.webp`,
-    ...['kohaku', 'ogon', 'normal', 'fin_orange', 'fin_white', 'comet', 'comet_n', 'sarasa', 'guppy', 'guppy_n'].map((n) => skinFile(n))];
-  files.forEach((n) => file(n).catch(() => {}));
-}
+const FISH = ['comet.glb', ...['comet', 'comet_n', 'sarasa'].map((n) => skinFile(n))];
+export function first() { gate = Promise.all([...['d0.webp', 'gp0.webp', 'under0.webp', 'sky0.webp', 'kid0.webp', 'lut.webp', `b0.${ext()}`].map((n) => `film/${cut()}/${n}`), ...FISH].map((n) => file(n).catch(() => {}))).then(() => { gate = null; }); }

@@ -1,28 +1,18 @@
 // The whole page as plain HTML, written at build time. No framework reaches the browser.
-import { CONTACT, CREDITS, FEEDING_TIME, HOURS_ROWS, KINDS, PRICES_CONFIRMED, PRODUCTS, SCENES, inr } from './data.js';
+import { CONTACT, KINDS, PRICE_NOTE, PRODUCTS, TANKS, inr } from './data.js';
+import { credit, qty } from './bits.js';
+import { AT, STOPS } from './stops.js';
+import { CHANGED, PHOTOS, photoOf } from './photos.js';
 
-const qty = (p) => `
-<div class="qty" data-n="0">
-  <button class="add" type="button" aria-label="Add ${p.name} to your list">Add</button>
-  <div class="step" role="group" aria-label="${p.name}, quantity">
-    <button type="button" data-d="-1" aria-label="One less">&minus;</button><output>0</output><button type="button" data-d="1" aria-label="One more">+</button>
-  </div>
-</div>`;
-const label = (p) => `<h3>${p.name}</h3><p>${p.spec}</p><p class="price"><b>${inr(p.price)}</b> ${p.per}</p>`;
-// fetched by main.js once the fish at the top are moving, or as soon as the visitor scrolls near
-const later = (src, attrs) => `<img data-src="${src}" ${attrs} decoding="async"><noscript><img src="${src}" ${attrs}></noscript>`;
-// a fish without a cut-out (public/img/swim-<id>.webp) can use a photo: give it photo: true in data.js
-const fish = (p) => `
-<li class="card" data-id="${p.id}">
-  <div class="swim">${later(`img/${p.photo ? '' : 'swim-'}${p.id}.webp`, `alt="${p.alt}"`)}</div>
-  <div class="tag"><div>${label(p)}</div>${qty(p)}</div>
-</li>`;
-const supply = (p) => `
-<li class="card" data-id="${p.id}"><img src="img/${p.id}.webp" alt="${p.alt}" width="480" height="360" loading="lazy" decoding="async"><div>${label(p)}</div>${qty(p)}</li>`;
-
-const priceNote = PRICES_CONFIRMED
-  ? 'Prices are for collection at the farm. Stock and sizes vary by batch.'
-  : 'Guide prices. The farm confirms stock, size and price before you pay.';
+// the photograph itself, for the page without the live shop; there it hangs in its frame
+const wallShot = (id) => { const f = photoOf(id); return `<img class="framed" src="${f.small}" alt="${f.alt}" width="${f.w}" height="${f.h}" loading="lazy">`; };
+// a price tag; in the live shop it hangs under its bowl or shelf (pin), otherwise the tags sit in a row
+const tag = (p, pin, framed) => `
+<li class="tag card" data-id="${p.id}" ${pin}>${framed ? wallShot(p.id) : ''}<h3><button type="button" ${framed ? 'data-photo' : 'data-more'}="${p.id}" aria-haspopup="dialog" aria-label="${p.name}, ${framed ? 'photo and details' : 'details'}">${p.name}</button></h3><p class="spec">${p.spec}</p><p class="price"><b>${inr(p.price)}</b> ${p.per}</p>${qty(p)}</li>`;
+const fishes = PRODUCTS.filter((p) => !KINDS.some((g) => g.id === p.cat));
+const PINS = { food: '4.04,1.492,-2.80', plants: '4.04,0.832,-4.64' }; // metres in the 3D shop: right, up, towards the pond
+const still = (i, first) => { const set = first ? '' : 'data-', src = (k, t) => `<source ${k === 'tall' ? 'media="(max-aspect-ratio: 17/20)"' : ''} type="image/${t}" ${set}srcset="film/${k}/p${i}.${t}">`; return `<picture ${first ? 'class="show"' : ''}>${src('tall', 'avif')}${src('tall', 'webp')}${src('wide', 'avif')}${src('wide', 'webp')}<img ${first ? 'src="film/wide/p0.webp" fetchpriority="high"' : ''} alt="" width="2240" height="1302"></picture>`; };
+const from = (...ids) => inr(Math.min(...PRODUCTS.filter((p) => ids.includes(p.id)).map((p) => p.price)));
 
 const contact = [
   CONTACT.address && `<div><dt>Farm</dt><dd>${CONTACT.address}</dd></div>`,
@@ -31,59 +21,84 @@ const contact = [
 ].filter(Boolean).join('');
 
 export const render = () => `
-<a class="skip" href="#shop">Skip to fish and prices</a>
+<a class="skip" href="#fish">Skip to fish and prices</a>
 <header class="top">
   <a class="mark" href="#top">Midhula Farm Hut</a>
-  <nav aria-label="Main">
-    <a class="wide" href="#shop">Fish and prices</a>
-    <a class="wide" href="#koi">Choosing a koi</a>
-    <a class="wide" href="#visit">Visit</a>
-    <a href="#list">Your list <span data-count></span></a>
+  <button class="burger" type="button" data-menu aria-expanded="false" aria-controls="menu" aria-label="Menu"><span class="lines" aria-hidden="true"><i></i><i></i><i></i></span><span class="count" data-count></span></button>
+  <nav id="menu" aria-label="Main">
+    <a class="wide" href="#fish" data-for="${AT.fish}">Fish</a>
+    <a class="wide" href="#photos" data-for="${AT.wall}">Photos</a>
+    <a class="wide" href="#food" data-for="${AT.food}">Food and plants</a>
+    <a class="wide" href="#care" data-for="${AT.care}">Care</a>
+    <a class="wide" href="#visit" data-for="${AT.visit}">Visit</a>
+    <a class="mine" href="#list" data-for="${AT.list}">Your list <span data-count></span></a>
   </nav>
 </header>
+<div class="stage" data-stage role="img" aria-label="A boy feeds the fish in the pond outside the Midhula Farm Hut shop. Scrolling walks from the pond along the path, through the shop and out again at dusk.">${Array.from({ length: STOPS }, (_, i) => still(i, !i)).join('')}</div>
 
 <main>
-<section class="hero" id="top">
-  <div class="plate" data-slot="hero">
-    <picture>
-      <source media="(max-width: 599px)" type="image/avif" srcset="live/hero-tall-720.avif 720w, live/hero-tall.avif 1080w" sizes="100vw">
-      <source media="(max-width: 599px)" type="image/webp" srcset="live/hero-tall.webp">
-      <source type="image/avif" srcset="live/hero-wide-1600.avif 1600w, live/hero-wide.avif 2400w" sizes="100vw">
-      <img src="live/hero-wide.webp" width="2400" height="1300" alt="${SCENES[0].alt}" fetchpriority="high">
-    </picture>
-    <div class="murk" data-murk></div>
-  </div>
-  <div class="hero-text">
+<section class="stop" data-stop="${AT.pond}" id="top"><div class="hold">
+  <div class="open">
     <h1>Freshwater fish, straight from the farm.</h1>
-    <p>Koi, goldfish, guppies, tetras, bettas and more, with plants and food. Choose from the list, or ask us for a fish that isn’t on it.</p>
-    <p class="hero-act"><a class="btn" href="#shop">See fish and prices</a> <a class="lnk" href="#visit">Plan a visit</a></p>
-    <p class="now" data-now></p>
+    <p class="sub">Koi and goldfish for ponds, guppies, bettas and tetras for tanks, and the plants and food they need.</p>
+    <p class="btns"><a class="btn" href="#fish">See the fish</a><a class="btn pale" href="#visit">Plan a visit</a></p>
+    <p class="any">Shop here any time, day or night.</p>
   </div>
-  <div class="places">
-    <div class="switch" role="group" aria-label="See the fish">${SCENES.map((s, i) => `<button type="button" data-scene="${s.id}" aria-pressed="${!i}">${s.label}</button>`).join('')}</div>
+  <p class="tap" aria-hidden="true">Tap anywhere</p>
+  <div class="play">
+    <p class="hint"><span class="mouse">Click the water to feed the fish.</span><span class="finger">Double tap the water to feed the fish.</span></p>
+    <button type="button" data-rain aria-pressed="false">Rain</button><button type="button" data-sound aria-pressed="false">Sound</button>
   </div>
-</section>
+</div></section>
 
-<section class="shop" id="shop">
-  <div class="shop-main">
-    <h2>Fish and prices</h2>
-    <div class="water" data-slot="shop">
-      ${later('live/shop-water.webp', 'class="bed" alt=""')}
-      <ul>${PRODUCTS.filter((p) => !KINDS.some((g) => g.id === p.cat)).map(fish).join('')}</ul>
-    </div>
+<section class="stop" data-stop="${AT.farm}" id="about"><div class="hold">
+  <div class="farm sign">
+    <h2>Midhula Farm Hut</h2>
+    <p>We are a freshwater fish farm in Kerala, with a shop at the gate. We raise koi and goldfish for ponds, and guppies, bettas, tetras and other fish for home tanks.</p>
+    <p>You will find the plants and food they need here too. Not sure which fish suits your pond or tank? Ask us, and we will help you choose.</p>
+  </div>
+</div></section>
+
+<section class="stop" data-stop="${AT.front}" id="shop"><div class="hold">
+  <div class="front sign">
+    <h2>Come in, have a look</h2>
+    <p>Fish, fish food and water plants, all with prices.</p>
+    <ul class="ways">
+      <li><a href="#fish">Pond fish</a> <span>from ${from('koi', 'comet')}</span></li>
+      <li><a href="#fish">Aquarium fish</a> <span>from ${from('oranda', 'betta', 'guppy', 'cardinal')}</span></li>
+      <li><a href="#food">Food and plants</a> <span>from ${from('food', 'plants')}</span></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="stop" data-stop="${AT.fish}" id="fish"><div class="hold">
+  <h2 class="sr">Fish</h2>
+  <ul class="tags">${fishes.map((p, i) => tag(p, `data-pin="bowl" data-i="${i}"`)).join('')}</ul>
+  <div class="sign low">
+    <label class="tank">My tank or pond<select data-tank>${TANKS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+    <p class="fits" role="status" data-fits>Tap a name for the photo, size and care.</p>
     <form class="ask" data-ask>
-      <label for="ask-name"><b>Looking for another fish?</b> We keep more than this. Tell us the name and how many.</label>
-      <div><input id="ask-name" name="fish" maxlength="80" autocomplete="off" placeholder="Angelfish, 4"><button class="add" type="submit">Add to my list</button></div>
+      <label for="ask-name">Looking for another fish?</label>
+      <div><input id="ask-name" name="fish" maxlength="80" autocomplete="off" placeholder="Angelfish, 4"><button class="add" type="submit">Add</button></div>
     </form>
-    <p class="note">${priceNote}</p>
-    <div class="others">
-      ${KINDS.map((g) => `<section aria-labelledby="k-${g.id}"><h2 id="k-${g.id}">${g.label}</h2><ul>${PRODUCTS.filter((p) => p.cat === g.id).map(supply).join('')}</ul></section>`).join('')}
-    </div>
   </div>
+</div></section>
 
-  <aside class="bill" id="list" aria-labelledby="bill-h">
+<section class="stop" data-stop="${AT.wall}" id="photos" aria-labelledby="photos-h"><div class="hold">
+  <h2 class="sr" id="photos-h">Photos, with prices</h2>
+  <ul class="tags">${PRODUCTS.map((p, i) => tag(p, `data-pin="${(2.76 + (i % 4 - 1.5) * 0.62).toFixed(2)},${(1.945 - 0.69 * ((i / 4) | 0)).toFixed(3)},-6.36"`, true)).join('')}</ul>
+</div></section>
+
+<section class="stop" data-stop="${AT.food}" id="food"><div class="hold">
+  <ul class="tags">${PRODUCTS.filter((p) => PINS[p.id]).map((p) => tag(p, `data-pin="${PINS[p.id]}"`)).join('')}</ul>
+  <div class="sign low"><h2>Food and plants</h2><p>${PRICE_NOTE}</p></div>
+</div></section>
+
+<section class="stop flow" data-stop="${AT.list}" id="list" aria-labelledby="bill-h"><div class="hold">
+  <div class="sign bill">
     <h2 id="bill-h">Your list</h2>
-    <p class="bill-empty" data-empty>Nothing here yet. Add fish, then send us the list and we’ll confirm what’s in stock.</p>
+    <p class="bill-empty" data-empty>Nothing here yet. Add fish, then ${CONTACT.whatsapp ? 'send us the list' : 'bring the list to the farm'} and we’ll confirm what’s in stock.</p>
+    <p class="btns" data-empty><a class="btn" href="#fish">See the fish</a></p>
     <table data-bill hidden>
       <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Amount</th></tr></thead>
       <tbody></tbody>
@@ -91,70 +106,63 @@ export const render = () => `
     </table>
     <form data-form novalidate hidden>
       <label>Your name<input name="name" autocomplete="name"></label>
-      <label>Anything we should know?<textarea name="note" rows="3" placeholder="Pond or tank size, what you keep now"></textarea></label>
+      <label>Anything we should know?<textarea name="note" rows="2" placeholder="Pond or tank size, what you keep now"></textarea></label>
       <details><summary>Read the message first</summary><pre data-msg></pre></details>
       ${CONTACT.whatsapp
         ? '<a class="btn" data-send target="_blank" rel="noopener" href="#list">Send on WhatsApp</a>'
-        : '<div class="btns"><button class="btn" type="button" data-copy>Copy my list</button><button class="lnk" type="button" data-share hidden>Share it</button></div><p class="small">WhatsApp ordering isn’t open yet. Copy your list and bring it to the farm.</p>'}
+        : '<div class="btns"><button class="btn" type="button" data-copy>Copy my list</button><button class="lnk" type="button" data-share hidden>Share it</button></div><p class="small">You can’t send the list from this page yet. Copy it and bring it to the farm.</p>'}
       <p class="small" role="status" data-status></p>
-      <p class="sr" role="status" data-said></p>
     </form>
-  </aside>
-</section>
-
-<section class="look" id="koi">
-  <div class="look-stage" data-slot="look"><img src="live/look.webp" alt="3D model of a koi seen from above" width="1400" height="800" loading="lazy" decoding="async"></div>
-  <div class="look-text">
-    <h2>Look at it from above.</h2>
-    <p data-view-text aria-live="polite">Koi are bred to be seen from above, so start there. The body should be even on both sides, thick behind the head, and taper cleanly to the tail.</p>
-    <div class="switch" role="group" aria-label="View">
-      <button type="button" data-view="above" aria-pressed="true">From above</button>
-      <button type="button" data-view="side" aria-pressed="false">Side</button>
-      <button type="button" data-view="head" aria-pressed="false">Head</button>
-    </div>
-    <div class="switch" role="group" aria-label="Variety">
-      <button type="button" data-var="kohaku" aria-pressed="true">Kohaku</button>
-      <button type="button" data-var="showa" aria-pressed="false">Showa</button>
-      <button type="button" data-var="ogon" aria-pressed="false">Ogon</button>
-    </div>
-    <p class="var" data-var-text>Kohaku is white with red markings. Look for one even depth of red, with clean edges.</p>
-    <p class="small">3D model, not a fish in stock. Drag to turn it.</p>
   </div>
-</section>
+</div></section>
 
-<section class="home" id="care">
-  <div class="home-top">
-    <div><h2>The first hour at home</h2>
-    <p class="lead">The journey rarely hurts a fish. A sudden change of water does.</p></div>
-    <picture><source type="image/avif" srcset="live/bag-800.avif 800w, live/bag.avif 1600w" sizes="(max-width: 860px) 100vw, 56vw"><img src="live/bag.webp" alt="A koi in a tied, water-filled travel bag, floating in a blue bowl" width="1600" height="1000" loading="lazy" decoding="async"></picture>
+<section class="stop" data-stop="${AT.care}" id="care"><div class="hold">
+  <div class="sign care">
+    <h2>The first hour at home</h2>
+    <ol>
+      <li><b>15 min</b><div><h3>Float the bag</h3><p>Lights off, bag sealed, until both temperatures match.</p></div></li>
+      <li><b>20 min</b><div><h3>Mix the water slowly</h3><p>Open the bag and add a cup of your own water every five minutes, four times.</p></div></li>
+      <li><b>1 min</b><div><h3>Net the fish across</h3><p>Use a soft net. Don’t pour the bag water into your tank.</p></div></li>
+    </ol>
+    <p class="small">Don’t feed on the first day. From the next day, feed a little, twice a day.</p>
   </div>
-  <ol>
-    <li ><b>15 minutes</b><h3>Float the bag</h3><p>Turn the lights off. Leave the bag sealed and floating until both temperatures match.</p></li>
-    <li ><b>20 minutes</b><h3>Mix the water slowly</h3><p>Open the bag and add a cup of your own water every five minutes, four times.</p></li>
-    <li ><b>1 minute</b><h3>Net the fish across</h3><p>Use a soft net. Don’t pour the bag water into your tank.</p></li>
-  </ol>
-  <p class="after">Don’t feed on the first day. From the next day, feed a little, twice a day.</p>
-</section>
+</div></section>
 
-<section class="visit" id="visit">
-  <div>
+<section class="stop" data-stop="${AT.visit}" id="visit"><div class="hold">
+  <div class="sign visit">
     <h2>Come and pick your own</h2>
-    <p class="lead">Walk along the ponds and choose your fish from the water. The koi are fed at ${FEEDING_TIME}.</p>
+    <p>Choose your fish from the water.</p>
+    <dl>
+      <div><dt>Shopping</dt><dd>Here, any time, day or night</dd></div>
+      <div><dt>Paying</dt><dd>After the farm has confirmed stock, size and price</dd></div>
+      <div><dt>Collecting</dt><dd>At the farm${contact ? '. Please contact us before you come' : ''}</dd></div>
+      ${contact}
+    </dl>
+    ${CONTACT.maps ? `<a class="btn" href="${CONTACT.maps}" target="_blank" rel="noopener">Get directions</a>` : '<a class="btn" href="#fish">See the fish</a>'}
   </div>
-  <div>
-    <table class="hours"><caption>Opening hours</caption><tbody>
-      ${HOURS_ROWS.map((h) => `<tr data-days="${h.days.join()}"><th scope="row">${h.label}</th><td>${h.text}</td></tr>`).join('')}
-    </tbody></table>
-    ${contact ? `<dl>${contact}</dl>` : ''}
-    ${CONTACT.maps ? `<a class="btn" href="${CONTACT.maps}" target="_blank" rel="noopener">Get directions</a>` : ''}
+</div></section>
+
+<section class="rest" id="good-to-know" aria-labelledby="gk"><div>
+  <h2 id="gk">Before you buy</h2>
+  <div class="qa">
+    <details open><summary>How many fish should I start with?</summary><p>Fewer than you want. A new tank takes four to six weeks to settle, so begin with two or three small fish and add more once the water stays clear.</p></details>
+    <details><summary>Can I use tap water?</summary><p>Yes, after a day in an open bucket or with a water conditioner. Municipal water carries chlorine, which burns gills. Well water has none, but can be acidic, so test it once.</p></details>
+    <details><summary>Can koi and goldfish share a pond?</summary><p>Koi and comets can. Orandas and other round goldfish are too slow and do better in a tank of their own.</p></details>
+    <details><summary>What changes in the monsoon?</summary><p>Heavy rain cools the pond and can flood it. Give the overflow a mesh, feed less on cold wet days, and keep roof water out of the pond.</p></details>
+    <details><summary>How often do I change the water?</summary><p>A quarter of the tank every week. Never all of it at once: the bacteria that keep the water safe live in the filter and the gravel.</p></details>
   </div>
-</section>
+</div></section>
 </main>
+<p class="sr" role="status" data-said></p>
+<dialog class="sheet" data-sheet aria-labelledby="sheet-h"></dialog>
 
 <footer>
   <p class="mark">Midhula Farm Hut</p>
-  <nav aria-label="Footer"><a href="#shop">Fish and prices</a><a href="#koi">Choosing a koi</a><a href="#care">Bringing fish home</a><a href="#visit">Visit</a></nav>
-  <p class="credits">Photographs from Wikimedia Commons, cropped and colour corrected. ${CREDITS.map(([w, a, l, u]) => `${w}: ${a}, <a href="${u}" rel="license noopener">${l}</a>`).join('. ')}. The underwater scenes, all the fish in them, the travel bag and the pellets are 3D renders.</p>
+  <nav aria-label="Footer"><a href="#fish">Fish</a><a href="#photos">Photos</a><a href="#food">Food and plants</a><a href="#care">Bringing fish home</a><a href="#visit">Visit</a></nav>
+  <div class="credits">
+    <p>The pond, the shop and the fish you walk past are 3D models. The framed photographs are real. They come from Wikimedia Commons and were not taken at this farm.</p>
+    <details><summary>Photo credits</summary><p>All photographs: ${CHANGED}.</p><ul>${PHOTOS.map((f) => credit(f, '')).map((c) => `<li>${c}</li>`).join('')}</ul></details>
+  </div>
 </footer>
 <a class="bar" href="#list" data-bar hidden></a>
 `;

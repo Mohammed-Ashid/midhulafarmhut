@@ -32,13 +32,13 @@ export async function loadSpecies(name, count, uniforms) {
   const group = new Group(), meshes = [];
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const a = o.geometry.attributes, fins = a.uv.getY(0) > 0.5, // fins live in the lower half of the atlas
+    const a = o.geometry.attributes, fins = a.uv.getY(0) > 0.6, // fins live in the lower half of the atlas
        geo = new BufferGeometry();
     geo.setIndex(o.geometry.index); geo.setAttribute('position', flat(a.position, o.matrixWorld)); geo.setAttribute('normal', flat(a.normal, o.matrixWorld, true));
     geo.setAttribute('uv', flat(a.uv)); geo.setAttribute('fin', flat(a._fin)); geo.setAttribute('swim', swim); geo.setAttribute('gape', gape);
     const P = geo.attributes.position; let nose = 0; for (let i = 1; i < P.count; i++) if (P.getZ(i) > P.getZ(nose)) nose = i;
     const lip = P.getY(nose).toFixed(3);
-    const mat = new MeshStandardMaterial({ map, roughness: fins ? 0.5 : K.rough, metalness: fins ? 0 : K.metal, ...(fins ? { transparent: true, side: DoubleSide, depthWrite: false } : {}), ...(nm && !fins ? { normalMap: nm } : {}) });
+    const mat = new MeshStandardMaterial({ map, roughness: fins ? 0.5 : K.rough, metalness: fins ? 0 : K.metal, ...(fins ? { transparent: true, side: DoubleSide, depthWrite: false, forceSinglePass: true } : {}), ...(nm && !fins ? { normalMap: nm } : {}) });
     water(mat, uniforms, { fins, vertex: { head: `attribute vec4 fin; attribute vec4 swim; attribute float gape;
 vec3 bend(vec3 p, out float yaw){ float d = -p.z, tail = max(d, 0.) / 4.;
   float w = swim.y * (.05 * clamp((.4 - d) / 1.4, 0., 1.) + ${K.wave.toFixed(2)} * pow(tail, 1.7)), a = swim.x - 6.28318 * d / ${K.len.toFixed(2)};

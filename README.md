@@ -16,22 +16,28 @@ Everything is in `src/data.js`:
 
 - WhatsApp number, phone, email, address, map link. Anything left as `null` stays off the page. Once the WhatsApp number is set, "Copy my list" becomes "Send on WhatsApp".
 - Real prices, then `PRICES_CONFIRMED = true`.
-- Opening hours and feeding time.
-- The full range of fish: add a line to `PRODUCTS`, and either a photo `public/img/<id>.webp` with `photo: true` on that line, or a cut-out `public/img/swim-<id>.webp`.
+- The other fish on the shelf: `PRODUCTS` (price, size) and `CARE` (tank size, water, food). The shelf holds six bowls; anything else goes through "Looking for another fish?".
 
-## Where things are
+## How it works
+
+The page is a walk with nine stops (`src/stops.js`): the pond, the farm, the shop front, the fish shelf, the photo wall, food and plants, the counter (your list), the packing bench, and the shop at dusk. The place was modelled and rendered in Blender. Every rendered picture comes with a small depth picture, and the page uses the two nearest ones to work out the exact view of the moment, so the camera really moves as you scroll. Fish, food, ripples, wind and rain are drawn live on top.
 
 - `src/page.js`: the page, turned into plain HTML at build time
 - `src/styles.css`: styles, inlined into the page at build time
-- `src/main.js`: order list, opening hours
-- `src/live/`: the live 3D (three.js), loaded only after the page has finished
-  - `habitat.js`: the four places in the hero, who swims in each, and how
-  - `../files.js`: starts the 3D downloads early; phones get the lighter `-s` skins and koi from `public/live`
-  - `food.js`: the food a click or double tap drops, and the fish going for it (pellets made in Blender by `food.py`)
-  - `shop.js`: the live fish in the shop and their swirl
-  - `species.js`, `koi.js`: the fish themselves
-- `public/live/`: Blender renders, fish models and skins. `hero-*` and `view-*` are stills of the live scenes, so remake them if a scene changes. Names ending in `-tall` are the phone versions
+- `src/main.js`: list, tank matching, fish-care panel, rain and sound buttons
+- `src/sound.js`: the pond sound, made in the browser, off until asked for
+- `src/live/`: the live layer (three.js), loaded after the first picture
+  - `film.js`: which picture belongs to which place, downloads, the camera
+  - `warp.js`: the view between two pictures, from their depth
+  - `index.js`: scrolling, pointer, water, wind and rain
+  - `pond.js`, `bowls.js`, `food.js`: the fish in the pond and in the bowls, and feeding (a click, or a double tap on phones)
+  - `species.js`, `koi.js`, `swim.js`: the fish themselves
+  - `path.json`: the camera path, written by Blender
+- `src/gallery.js`, `src/photos.js`, `public/photos`: the photo wall (photos with prices), with the credit and licence of every photo
+- `public/film/wide`, `public/film/tall`: the pictures, for wide windows and for upright phones. `p0`-`p8` are the stops, `f000`-`f309` the walk, `gp0`-`gp8` and `g000`-`g309` their depth
 
-Visitors with reduced motion, data saver, 2G or very little memory get the still pictures and never download the 3D.
+Visitors with reduced motion, data saver, 2G or very little memory get the nine still pictures and never download the live layer.
 
-Photographs are from Wikimedia Commons; credits are in the footer and must stay there. The typeface is Anek Latin (SIL Open Font License).
+The Blender files are not in this repository. The place is built by `kerala.py`, the camera by `kerala_path.py`, the pictures by `kerala_render.py`. If the camera path changes, every picture has to be rendered again.
+
+Models and textures of plants, stones and baskets are from Poly Haven (CC0). The typeface is Anek Latin (SIL Open Font License).
